@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galeria por URL</title>
+  <style>
+    :root {
+      --bg: #f5f9ff;
+      --panel: #ffffff;
+      --border: #d7e1f2;
+      --text: #1f3250;
+      --muted: #5d6b87;
+      --accent: #3b82f6;
+      --shadow: 0 16px 40px rgba(39, 73, 138, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg, #f4f8ff 0%, #eef4ff 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .page {
+      width: min(1080px, 96%);
+      margin: 0 auto;
+      padding: 32px 0 48px;
+    }
+
+    header {
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: clamp(2rem, 3vw, 3rem);
+      margin-bottom: 10px;
+    }
+
+    header p {
+      color: var(--muted);
+      max-width: 700px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+      padding: 28px;
+    }
+
+    .form-row {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+
+    .form-row input {
+      width: 100%;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      font-size: 1rem;
+      color: var(--text);
+      background: #fbfdff;
+    }
+
+    .form-row button {
+      border: none;
+      border-radius: 16px;
+      padding: 14px 20px;
+      font-size: 1rem;
+      cursor: pointer;
+      color: #ffffff;
+      background: var(--accent);
+      transition: transform 0.18s ease, filter 0.18s ease;
+    }
+
+    .form-row button:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 10px;
+    }
+
+    .message {
+      margin-top: 18px;
+      color: #d94a4a;
+      font-weight: 600;
+      min-height: 22px;
+    }
+
+    .gallery {
+      display: grid;
+      gap: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      margin-top: 30px;
+    }
+
+    .photo-card {
+      border-radius: 22px;
+      overflow: hidden;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      box-shadow: 0 14px 30px rgba(44, 75, 139, 0.08);
+    }
+
+    .photo-card img {
+      display: block;
+      width: 100%;
+      height: 240px;
+      object-fit: cover;
+      background: #e7effc;
+    }
+
+    .photo-card p {
+      margin: 0;
+      padding: 14px 16px;
+      font-size: 0.94rem;
+      color: var(--muted);
+      word-break: break-all;
+      line-height: 1.5;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      margin-top: 36px;
+      padding: 30px 20px;
+      border: 2px dashed var(--border);
+      border-radius: 20px;
+      background: #f8fbff;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>Galeria de imagens por URL</h1>
+      <p>Cole o link direto de uma imagem e veja ela aparecer na galeria. Ideal para criar um espaço simples de visualização usando URLs externas.</p>
+    </header>
+
+    <div class="card">
+      <div class="form-row">
+        <input id="imageUrl" type="url" placeholder="Cole a URL da imagem aqui" autocomplete="off" />
+        <button id="addButton" type="button">Adicionar</button>
+      </div>
+      <div class="hint">As imagens ficam salvas no navegador e não podem ser removidas. Use URLs que terminem em .jpg, .png, .webp, .gif ou outros formatos de imagem suportados.</div>
+      <div id="message" class="message" aria-live="polite"></div>
+
+      <div id="gallery" class="gallery"></div>
+      <div id="empty" class="empty-state">Nenhuma imagem adicionada ainda. Cole uma URL e clique em Adicionar.</div>
+    </div>
+  </div>
+
+  <script>
+    const input = document.getElementById('imageUrl');
+    const button = document.getElementById('addButton');
+    const gallery = document.getElementById('gallery');
+    const message = document.getElementById('message');
+    const empty = document.getElementById('empty');
+
+    function showMessage(text, isError = true) {
+      message.textContent = text;
+      message.style.color = isError ? '#d94a4a' : '#1f6e3b';
+    }
+
+    function clearMessage() {
+      message.textContent = '';
+    }
+
+    function loadSavedImages() {
+      try {
+        const saved = localStorage.getItem('savedImageGalleryUrls');
+        return saved ? JSON.parse(saved) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveImages(urls) {
+      localStorage.setItem('savedImageGalleryUrls', JSON.stringify(urls));
+    }
+
+    function updateEmptyState() {
+      empty.style.display = gallery.children.length === 0 ? 'block' : 'none';
+    }
+
+    function createPhotoCard(url) {
+      const card = document.createElement('article');
+      card.className = 'photo-card';
+
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = 'Imagem adicionada pelo usuário';
+      img.loading = 'lazy';
+
+      const caption = document.createElement('p');
+      caption.textContent = url;
+
+      card.appendChild(img);
+      card.appendChild(caption);
+      return card;
+    }
+
+    function addImageFromUrl() {
+      clearMessage();
+      const url = input.value.trim();
+      if (!url) {
+        showMessage('Informe uma URL v�lida de imagem.');
+        return;
+      }
+
+      const allowedPattern = /\.(png|jpe?g|webp|gif|svg|bmp)(\?|$)/i;
+      if (!allowedPattern.test(url)) {
+        showMessage('A URL deve apontar para um arquivo de imagem v�lido.');
+        return;
+      }
+
+      const image = new Image();
+      image.onload = () => {
+        const urls = loadSavedImages();
+        urls.unshift(url);
+        saveImages(urls);
+        renderGallery(urls);
+        input.value = '';
+        input.focus();
+        showMessage('Imagem adicionada com sucesso! Ela ficará salva e não poderá ser removida.', false);
+      };
+      image.onerror = () => {
+        showMessage('Não foi possível carregar a imagem. Verifique o link e tente novamente.');
+      };
+      image.src = url;
+    }
+
+    function renderGallery(urls) {
+      gallery.innerHTML = '';
+      urls.forEach(url => gallery.appendChild(createPhotoCard(url)));
+      updateEmptyState();
+    }
+
+    button.addEventListener('click', addImageFromUrl);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        addImageFromUrl();
+      }
+    });
+
+    renderGallery(loadSavedImages());
+  </script>
+</body>
+</html>
